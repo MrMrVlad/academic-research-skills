@@ -134,7 +134,8 @@ class OpenAlexClient:
         self, doi: str, expected_title: str,
     ) -> dict[str, Any] | None:
         """DOI lookup with mandatory Levenshtein 0.70 title cross-check."""
-        data = self._get(f"/works/doi:{doi}", {"select": _FIELDS})
+        encoded = urllib.parse.quote(doi.strip(), safe="/")
+        data = self._get(f"/works/doi:{encoded}", {"select": _FIELDS})
         title = data.get("title") or ""
         if _similarity(title, expected_title) >= _TITLE_SIMILARITY_THRESHOLD:
             return data

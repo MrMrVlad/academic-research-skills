@@ -74,6 +74,16 @@ class CrossrefUnavailable(Exception):
     """Crossref API degraded -- caller MUST omit `crossref_unmatched`."""
 
 
+def encode_doi_path_segment(doi: str) -> str:
+    """Percent-encode a DOI for Crossref ``/works/{doi}`` path segments.
+
+    Preserves ``/`` (valid in DOI syntax) but encodes ``?``, ``#``, and other
+    reserved characters so a corpus DOI cannot inject query strings or alter
+    the request target.
+    """
+    return urllib.parse.quote(doi.strip(), safe="/")
+
+
 class CrossrefClient:
     """Production lookup-by-(doi-with-cross-check-then-title) client for Crossref.
 
@@ -162,7 +172,7 @@ class CrossrefClient:
         Returns the `message` dict if DOI hit AND title cross-check passes;
         None on 404 (miss), DOI_MISMATCH, or network success but no match.
         """
-        data = self._get(f"/works/{doi}", {})
+        data = self._get(f"/works/{encode_doi_path_segment(doi)}", {})
         if not data:  # 404 -> empty dict from _get
             return None
         message = data.get("message", {})

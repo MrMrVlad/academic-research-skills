@@ -21,6 +21,11 @@ from pathlib import Path
 
 import yaml
 
+try:
+    from crossref_client import encode_doi_path_segment
+except ImportError:
+    from scripts.crossref_client import encode_doi_path_segment
+
 # requests is optional — only needed when not --dry-run
 try:
     import requests
@@ -35,7 +40,8 @@ def _crossref_lookup(doi: str, dry_run: bool) -> dict | None:
     if requests is None:
         return None  # requests not installed; treat as outage
     try:
-        r = requests.get(f"https://api.crossref.org/works/{doi}", timeout=10)
+        encoded = encode_doi_path_segment(doi)
+        r = requests.get(f"https://api.crossref.org/works/{encoded}", timeout=10)
         if r.status_code != 200:
             return None
         return r.json().get("message", {})
@@ -89,7 +95,7 @@ def _bootstrap_entry(entry: dict, dry_run: bool) -> dict:
                 "provenance": {
                     "method": "crossref_lookup",
                     "raw": str(issued),
-                    "source_locator": f"https://api.crossref.org/works/{doi}",
+                    "source_locator": f"https://api.crossref.org/works/{encode_doi_path_segment(doi)}",
                     "confidence": "high",
                 },
             }

@@ -327,3 +327,31 @@ def test_throttle_uses_monotonic_clock(monkeypatch):
 
     assert len(monotonic_calls) >= 1, "throttle must read time.monotonic"
     assert len(time_calls) == 0, "throttle must NOT read time.time (NTP-unsafe)"
+
+
+def test_doi_lookup_percent_encodes_reserved_characters(monkeypatch):
+    """DOI values must not inject query strings into the OpenAlex URL path."""
+    from openalex_client import OpenAlexClient
+
+    captured_urls: list[str] = []
+
+    def mock_urlopen(req, *args, **kwargs):
+        captured_urls.append(req.full_url)
+        mock_response = MagicMock()
+        mock_response.read.return_value = json.dumps({"title": "Any Title"}).encode("utf-8")
+        mock_response.__enter__ = MagicMock(return_value=mock_response)
+        mock_response.__exit__ = MagicMock(return_value=None)
+        return mock_response
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        client = OpenAlexClient()
+        client.doi_lookup_with_title_check(
+            doi="10.5555/evil?inject=1",
+            expected_title="Any Title",
+        )
+
+    assert captured_urls
+    path_after_host = captured_urls[0].split("openalex.org", 1)[1]
+    path_only = path_after_host.split("?", 1)[0]
+    assert "%3F" in path_only
+    assert "evil?inject" not in path_only
